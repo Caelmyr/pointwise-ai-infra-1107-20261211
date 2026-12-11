@@ -1,0 +1,119 @@
+{
+  "id": "weighted",
+  "reference": "fibre-proof",
+  "gauge": "bench-h",
+  "readings": [
+    {
+      "direction": "rising",
+      "cycle": "cycle-a",
+      "point": 0,
+      "optical": 20,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-a",
+      "point": 1,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-a",
+      "point": 4,
+      "optical": 12,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-a",
+      "point": 6,
+      "optical": 14,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-a",
+      "point": 6,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-a",
+      "point": 4,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-a",
+      "point": 1,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-a",
+      "point": 0,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-b",
+      "point": 0,
+      "optical": 20,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-b",
+      "point": 1,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-b",
+      "point": 4,
+      "optical": 12,
+      "estimate": 12
+    },
+    {
+      "direction": "rising",
+      "cycle": "cycle-b",
+      "point": 6,
+      "optical": 14,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-b",
+      "point": 6,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-b",
+      "point": 4,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-b",
+      "point": 1,
+      "optical": 10,
+      "estimate": 12
+    },
+    {
+      "direction": "falling",
+      "cycle": "cycle-b",
+      "point": 0,
+      "optical": 10,
+      "estimate": 12
+    }
+  ]
+}

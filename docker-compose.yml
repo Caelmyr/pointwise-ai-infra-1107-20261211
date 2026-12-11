@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:22622:22622"
+    volumes:
+      - bath:/state
+volumes:
+  bath:

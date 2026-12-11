@@ -1,0 +1,34 @@
+{
+  "id": "pellicle",
+  "reference": "fibre-proof",
+  "gauge": "bench-h",
+  "grid": [
+    0,
+    1,
+    4,
+    6
+  ],
+  "low": 0,
+  "high": 10,
+  "runup": 3,
+  "uses": [
+    {
+      "id": "label-dry",
+      "goal": 2,
+      "office": "dry-desk",
+      "medium": "alpha-web"
+    },
+    {
+      "id": "label-control",
+      "goal": 5,
+      "office": "lab",
+      "medium": "alpha-web"
+    },
+    {
+      "id": "label-damp",
+      "goal": 8,
+      "office": "damp-desk",
+      "medium": "alpha-web"
+    }
+  ]
+}
