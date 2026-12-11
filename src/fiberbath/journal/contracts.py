@@ -1,7 +1,7 @@
 """Persisted record kinds, conflicts and reference lookups."""
 from dataclasses import dataclass
 
-RECORDS = frozenset({'rack','sweep','certificate','shift','trace','parcel','ack'})
+RECORDS = frozenset({'rack','sweep','certificate','shift','trace','supplement','parcel','ack'})
 
 
 class Conflict(ValueError):

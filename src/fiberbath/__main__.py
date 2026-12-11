@@ -9,6 +9,7 @@ from .desk.contracts import operations
 from .desk.service import Workbench
 from .diagnostics import benchmark,demo,fuzz
 from .journal.contracts import Conflict,Corrupt
+from .scenario import run_scenario
 from .wire.client import Station,station_check
 from .wire.http import document,listening
 from .wire.routes import endpoints
@@ -26,7 +27,7 @@ def arguments():
             leaf.add_argument('key')
         if method=='POST':
             leaf.add_argument('filename')
-    for action in ('routes','lots','demo'):
+    for action in ('routes','lots','demo','scenario'):
         sub.add_parser(action)
     sub.add_parser('check-station').add_argument('station')
     relay=sub.add_parser('relay')
@@ -51,6 +52,8 @@ def execute(args):
     if action=='demo':
         with TemporaryDirectory(prefix='fiberbath-') as root:
             return demo(Workbench(Path(root)/'desk.sqlite3'))
+    if action=='scenario':
+        return run_scenario()
     if action=='bench':
         return benchmark(args.rows)
     if action=='fuzz':

@@ -79,10 +79,21 @@ def inspection_round(rack, cartridge, request):
             'min_distance':cartridge['runup'],'base':cartridge['seed']}
 
 
+CARTRIDGE_FINGERPRINT_FIELDS = (
+    'id', 'lot', 'evidence', 'sweep', 'stamp', 'operator', 'direction',
+    'seed', 'min', 'max', 'runup',
+)
+
+
+def cartridge_fingerprint(item):
+    """Seal the physical cartridge manifest; opening bindings are not part of it."""
+    manifest = {key: item[key] for key in CARTRIDGE_FINGERPRINT_FIELDS if key in item}
+    return seal_body(manifest)
+
+
 def mounted_mark(item):
-    body={key:value for key,value in item.items() if key!='digest'}
     return {'shift':item['id'],'serial':item['stamp'],'bounds':[item['min'],item['max']],
-            'confirmed':seal_body(body)==item['digest'],'expected_base':item['seed']}
+            'confirmed':cartridge_fingerprint(item)==item['digest'],'expected_base':item['seed']}
 
 
 def paired_envelopes(rack,installed):

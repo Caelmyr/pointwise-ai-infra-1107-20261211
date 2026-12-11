@@ -33,7 +33,9 @@ def excursion(shift=None,marks=None,name='log',subject='wire-a'):
     if shift is None:
         shift=mounted()
     if marks is None:
-        marks=[0,2,5]
+        # Continuous rising run of 5 units followed by target holds whose
+        # adjacent samples (ticks 4,6,8) cover exactly 4 stable beats.
+        marks=[0,3,5,5,5]
     return {'id':name,'gauge':'bench-h','job':'label-control','subject':subject,
             'cartridge_digest':shift['digest'],'frames':[
                 {'tick':2*i,'humidity':x,'optical':80+x} for i,x in enumerate(marks)]}

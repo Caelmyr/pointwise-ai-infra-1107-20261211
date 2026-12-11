@@ -29,7 +29,11 @@ def demo(desk):
                                              'direction':'rising','operator':'lead'})
     desk.call('record','work','shift',{'id':'bench-run','job':'test','subject':'fibre-a',
         'gauge':'optical-a','cartridge_digest':shift['digest'],'frames':[
-            {'tick':t,'humidity':x,'optical':q} for t,(x,q) in enumerate(((0,11),(3,12),(5,13)))]})
+            {'tick':0,'humidity':0,'optical':11},
+            {'tick':1,'humidity':3,'optical':12},
+            {'tick':2,'humidity':5,'optical':13},
+            {'tick':4,'humidity':5,'optical':13},
+            {'tick':6,'humidity':5,'optical':13}]})
     strip=desk.call('dispatch','work','shift',{'id':'ticket','office':'inspection','trace':'bench-run'})
     ack=desk.call('verify','work','ticket',{'office':'inspection','digest':strip['digest'],'inspector':'receiving'})
     return {'ticket':strip,'ack':ack,'envelope':desk.call('envelope','work','shift'),

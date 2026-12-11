@@ -1,12 +1,13 @@
 """A single operation facade serves physical records to both entry points."""
 from fiberbath.chamber.service import extrema,instrument_clock,matching_gauge,mark_photos,motion_report,photo_series,trace_span,trace_time,witness_match
+from fiberbath.chamber.qualify import merge_frames,ticket_qualification
 from fiberbath.journal.contracts import Unknown
 from fiberbath.journal.service import Ledger,association,inventory,kind_sizes,stored_record,verify_generation
 from fiberbath.parcel.service import (backup_label,checklist,custody,delivery_view,destination_load,handout,material_manifest,office_summary,trace_receipts)
 from fiberbath.permit.service import cartridge_card,certificate_summary,installation_list,inspection_round,mounted_mark,paired_envelopes,permit_register,receipt_range,targets
 from fiberbath.rack.service import (anchor_check,coupon_totals,engineering_ranges,fields,grid_map,integer,lot_card,read,
                                  requester_sheet,select_jobs,token,use_register)
-from fiberbath.sweep.service import (branch_export,compare,cycle_inventory,cycle_sheet,instrument_register,missing_intervals,
+from fiberbath.sweep.service import (branch_export,compare,cycle_inventory,cycle_sheet,instrument_register,loop_report,missing_intervals,
                                    overview,preset_index,read as read_sweep)
 
 from .actions import ACTIONS
@@ -88,7 +89,8 @@ def views(session,rack,action,key,payload):
         'mark-photos':lambda:mark_photos(fetch('trace'),payload),
         'office-status':lambda:deliveries(lambda parcels,acks:office_summary(parcels,acks,payload)),
         'materials':lambda:deliveries(lambda parcels,acks:material_manifest(parcels,acks,rack)),
-        'source-audit':lambda:trace_receipts(session.list(lot,'parcel'),session.list(lot,'trace')),
+        'source-audit':lambda:trace_receipts(session.list(lot,'parcel'),session.list(lot,'trace'),
+                                             session.list(lot,'supplement')),
         'journal-size':lambda:kind_sizes(session,lot),
         'journal-entry':journal_entry,
         'journal-generation':journal_generation,
@@ -99,6 +101,17 @@ def views(session,rack,action,key,payload):
         'manifest':lambda:select_jobs(rack,payload),
         'marginals':lambda:overview(rack,sweep()),
         'cycles':lambda:cycle_inventory(rack,sweep()),
+        'loop':lambda:loop_report(rack,sweep()),
+        'loop-gap':lambda:loop_report(rack,sweep()),
+        'loop-report':lambda:loop_report(rack,sweep()),
+        'board':lambda:shift_board(rack,fetch('shift'),
+                                   session.list(lot,'trace'),session.list(lot,'parcel'),
+                                   session.list(lot,'ack'),session.list(lot,'supplement')),
+        'shift-board':lambda:shift_board(rack,fetch('shift'),
+                                         session.list(lot,'trace'),session.list(lot,'parcel'),
+                                         session.list(lot,'ack'),session.list(lot,'supplement')),
+        'supplements':lambda:supplement_view(session,rack,key),
+        'cache':lambda:supplement_view(session,rack,key),
         'cycle-sheet':lambda:cycle_sheet(rack,sweep()),
         'compare':lambda:compare(rack,sweep(),against()),
         'branch':lambda:branch_export(rack,sweep(),payload),
@@ -163,3 +176,103 @@ def floor_status(ledger,rack,shift):
             job['accepted'].append(ticket['id'])
     return {'shift':shift['id'],'generation':ledger.revision(rack.lot),
             'jobs':[{'id':name,**counts} for name,counts in by_job.items()]}
+
+
+def supplement_view(session,rack,trace_id):
+    """Read back an original trace, its cache supplements and current gate."""
+    original = session.find(rack.lot,'trace',token(trace_id,'trace'))
+    supplements = [item for item in session.list(rack.lot,'supplement')
+                   if item.get('trace') == trace_id]
+    mounted = session.find(rack.lot,'shift',original['shift'])
+    frames = merge_frames(original,supplements)
+    qualification = ticket_qualification(rack,mounted,original,frames=frames)
+    return {'trace':trace_id,'shift':original['shift'],'subject':original['subject'],
+            'job':original['job'],'cartridge_digest':original['cartridge_digest'],
+            'original_frames':original['frames'],'supplements':supplements,
+            'merged_frames':frames,'ticket_qualification':qualification}
+
+
+def shift_board(rack,shift,traces,tickets,acks,supplements):
+    """Duty-officer reconciliation: what this shift actually delivered vs waits."""
+    acknowledged = {item['id'] for item in acks}
+    card = cartridge_card(rack,shift)
+    plan = {row['id']: row for row in card['uses']}
+    tickets_by_job = {}
+    for ticket in tickets:
+        if ticket['shift'] == shift['id']:
+            tickets_by_job.setdefault(ticket['job'], []).append(ticket)
+    supplements_by_trace = {}
+    for supplement in supplements:
+        supplements_by_trace.setdefault(supplement.get('trace'), []).append(supplement)
+
+    other_direction = 'falling' if shift['direction'] == 'rising' else 'rising'
+    other_seed = rack.high if other_direction == 'falling' else rack.low
+    other_item = {**shift,'direction':other_direction,'seed':other_seed}
+    other_window = cartridge_card(rack,other_item)['rated_window']
+
+    rows = []
+    for use in rack.uses:
+        planned = plan[use.key]
+        job_tickets = tickets_by_job.get(use.key, [])
+        issued = [ticket['id'] for ticket in job_tickets]
+        accepted = [ticket['id'] for ticket in job_tickets if ticket['id'] in acknowledged]
+        job_traces = [trace for trace in traces
+                      if trace['shift'] == shift['id'] and trace['job'] == use.key]
+        trace_views = []
+        for trace in job_traces:
+            refs = supplements_by_trace.get(trace['id'], [])
+            verdict = ticket_qualification(
+                rack,shift,trace,frames=merge_frames(trace,refs),supplements=refs)
+            trace_views.append({'trace':trace['id'],'subject':trace['subject'],
+                                'supplements':[item['id'] for item in refs],
+                                'qualification_passed':verdict['passed'],
+                                'reasons':verdict['reasons']})
+        if accepted:
+            status = 'accepted'
+            reason = None
+        elif issued:
+            status = 'issued_pending_signature'
+            reason = None
+        elif not planned['feasible']:
+            status = 'waiting_other_shift'
+            reason = {
+                'code': 'base_distance_below_runup',
+                'detail': (f"{use.key} goal {use.goal} is {planned['available_from_seed']} "
+                          f"grid units from the {shift['direction']} base bed {shift['seed']}; "
+                          f"the final oriented leg must cover {shift['runup']} units"),
+                'distance': planned['available_from_seed'],
+                'required_runup': shift['runup'],
+                'mounted_window': card['rated_window'],
+                'alternative_direction': other_direction,
+                'alternative_base': other_seed,
+                'alternative_window': other_window,
+            }
+        else:
+            status = 'waiting_evidence'
+            failed = [view for view in trace_views if not view['qualification_passed']]
+            reason = {'code': 'no_qualified_trace',
+                      'detail': 'goal lies in the rated window but no recorded trace passed '
+                                'motion and terminal stable-humidity gates',
+                      'trace_checks': failed}
+        rows.append({'job':use.key,'goal':use.goal,'office':use.office,'medium':use.medium,
+                     'feasible_on_mounted_cartridge':planned['feasible'],
+                     'distance_from_base':planned['available_from_seed'],
+                     'required_runup':shift['runup'],
+                     'status':status,'reason':reason,
+                     'tickets':issued,'accepted':accepted,'traces':trace_views})
+
+    offices = []
+    for office in sorted({use.office for use in rack.uses}):
+        office_rows = [row for row in rows if row['office'] == office]
+        offices.append({
+            'office':office,
+            'issued':[ticket for row in office_rows for ticket in row['tickets']],
+            'accepted':[ticket for row in office_rows for ticket in row['accepted']],
+            'waiting':[{'job':row['job'],'status':row['status'],'reason':row['reason']}
+                       for row in office_rows if not row['accepted'] and not row['tickets']],
+        })
+    return {'shift':shift['id'],'direction':shift['direction'],'cartridge_digest':shift['digest'],
+            'base':shift['seed'],'runup':shift['runup'],'rated_window':card['rated_window'],
+            'opening_basis':(shift.get('opening') or {}).get('basis'),
+            'sweep':(shift.get('opening') or {}).get('sweep',shift.get('sweep')),
+            'jobs':rows,'offices':offices}

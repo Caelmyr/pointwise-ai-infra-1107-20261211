@@ -2,7 +2,10 @@
 from fiberbath.rack.contracts import DIRECTIONS
 from fiberbath.rack.service import array,branch,fields,integer,token
 
+from .loopgap import loop_report
 from .windows import by_mark,frequencies,joint_grid,read
+
+__all__ = ['loop_report']
 
 
 def overview(rack,evidence):

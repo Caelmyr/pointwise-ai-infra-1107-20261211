@@ -93,8 +93,11 @@ def material_manifest(tickets,acks,rack):
     return {'materials':[{'medium':key,**groups[key]} for key in sorted(groups)]}
 
 
-def trace_receipts(tickets,traces):
+def trace_receipts(tickets,traces,supplements=()):
     recorded={entry['id']:entry for entry in traces}
+    supplements_by_trace={}
+    for item in supplements:
+        supplements_by_trace.setdefault(item.get('trace'),[]).append(item['id'])
     manifest=[]
     for ticket in tickets:
         observed=recorded.get(ticket['trace'])
@@ -103,6 +106,9 @@ def trace_receipts(tickets,traces):
         truth=observed['frames'][-1] if same_source else None
         manifest.append({
             'ticket':ticket['id'],'trace':ticket['trace'],'source_matched':same_source,
+            'supplements':supplements_by_trace.get(ticket['trace'],[]),
+            'evidence_records':ticket.get('evidence_records',
+                                          [{'collection':'trace','id':ticket['trace']}]),
             'terminal_matches':bool(truth and truth['tick']==ticket['label']['tick']
                                     and truth['humidity']==ticket['label']['humidity']
                                     and truth['optical']==ticket['label']['optical']),
